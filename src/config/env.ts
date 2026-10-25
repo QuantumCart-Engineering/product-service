@@ -1,4 +1,5 @@
 import dotenv from "dotenv";
+import path from "path";
 
 dotenv.config({
     quiet: true
@@ -98,5 +99,22 @@ export const env = {
 
         password:
             requiredEnv("DB_ROOT_PASSWORD")
+    },
+
+    uploads: {
+        dir:
+            process.env.UPLOAD_DIR &&
+            process.env.UPLOAD_DIR.trim() !== ""
+                ? process.env.UPLOAD_DIR
+                : path.resolve(
+                      process.cwd(),
+                      "uploads"
+                  ),
+
+        maxFileSizeBytes:
+            positiveIntegerEnv(
+                "UPLOAD_MAX_FILE_SIZE_BYTES",
+                5 * 1024 * 1024
+            )
     }
 };

@@ -31,6 +31,33 @@ import {
     findCategoryById
 } from "../repositories/category.repository";
 
+import {
+    toProductImageResponse
+} from "./product-image.service";
+
+import {
+    findProductImagesByProductIdRepository
+} from "../repositories/product-image.repository";
+const attachImagesToProducts = async (products: any[]) => {
+    return Promise.all(
+        products.map(async (product) => {
+            try {
+                const images = await findProductImagesByProductIdRepository(product.id);
+                return {
+                    ...product,
+                    images: (images ?? []).map(toProductImageResponse)
+                };
+            } catch {
+                return {
+                    ...product,
+                    images: []
+                };
+            }
+        })
+    );
+};
+
+
 /**
  * Create Product
  */
@@ -144,7 +171,14 @@ export const getProductByIdService =
             );
         }
 
-        return product;
+        return {
+            ...product,
+            images: (
+                product.images ?? []
+            ).map(
+                toProductImageResponse
+            )
+        };
     };
 
 /**
@@ -217,7 +251,7 @@ export const getProductsService =
                 );
 
             return {
-                products,
+                products: await attachImagesToProducts(products),
                 hasMore:
                     products.length ===
                     limit
@@ -235,7 +269,7 @@ export const getProductsService =
                 );
 
             return {
-                products,
+                products: await attachImagesToProducts(products),
                 hasMore:
                     products.length ===
                     limit
@@ -257,7 +291,7 @@ export const getProductsService =
                 );
 
             return {
-                products,
+                products: await attachImagesToProducts(products),
                 hasMore:
                     products.length ===
                     limit
@@ -275,7 +309,7 @@ export const getProductsService =
                 );
 
             return {
-                products,
+                products: await attachImagesToProducts(products),
                 hasMore:
                     products.length ===
                     limit
@@ -293,7 +327,7 @@ export const getProductsService =
                 );
 
             return {
-                products,
+                products: await attachImagesToProducts(products),
                 hasMore:
                     products.length ===
                     limit
@@ -309,7 +343,7 @@ export const getProductsService =
             );
 
         return {
-            products,
+            products: await attachImagesToProducts(products),
             hasMore:
                 products.length ===
                 limit

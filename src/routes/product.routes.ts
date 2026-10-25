@@ -8,6 +8,21 @@ import {
     deleteProductController
 } from "../controllers/product.controller";
 
+import {
+    deleteProductImageController,
+    getProductImageFileController,
+    listProductImagesController,
+    uploadProductImageController
+} from "../controllers/product-image.controller";
+
+import {
+    getProductReportSummaryController
+} from "../controllers/product-report.controller";
+
+import {
+    uploadProductImage
+} from "../middlewares/upload.middleware";
+
 const router = Router();
 
 /**
@@ -77,6 +92,155 @@ router.post("/", createProductController);
  *         description: Category not found
  */
 router.get("/", getProductsController);
+
+/**
+ * @swagger
+ * /api/v1/products/reports/summary:
+ *   get:
+ *     summary: Product catalogue and stock summary (admin)
+ *     description: >
+ *       Product counts by status plus active low-stock, out-of-stock and
+ *       in-stock counts. Unlike the public listing this includes inactive
+ *       and archived products.
+ *     tags: [Product Reports]
+ *     parameters:
+ *       - name: lowStockThreshold
+ *         in: query
+ *         required: false
+ *         schema:
+ *           type: integer
+ *           minimum: 0
+ *           default: 10
+ *     responses:
+ *       200:
+ *         description: Summary fetched successfully
+ *       400:
+ *         description: Invalid threshold
+ *       401:
+ *         description: Authentication required
+ *       403:
+ *         description: Administrator role required
+ */
+router.get(
+    "/reports/summary",
+    getProductReportSummaryController
+);
+
+/**
+ * @swagger
+ * /api/v1/products/images/{fileName}:
+ *   get:
+ *     summary: Serve an uploaded product image
+ *     tags: [Products]
+ *     parameters:
+ *       - name: fileName
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Image file
+ *       404:
+ *         description: Image not found
+ */
+router.get(
+    "/images/:fileName",
+    getProductImageFileController
+);
+
+/**
+ * @swagger
+ * /api/v1/products/{id}/images:
+ *   post:
+ *     summary: Upload a product image
+ *     tags: [Products]
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               image:
+ *                 type: string
+ *                 format: binary
+ *               altText:
+ *                 type: string
+ *     responses:
+ *       201:
+ *         description: Image uploaded successfully
+ *       400:
+ *         description: Invalid or missing image
+ *       404:
+ *         description: Product not found
+ */
+router.post(
+    "/:id/images",
+    uploadProductImage,
+    uploadProductImageController
+);
+
+/**
+ * @swagger
+ * /api/v1/products/{id}/images:
+ *   get:
+ *     summary: List a product's images
+ *     tags: [Products]
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     responses:
+ *       200:
+ *         description: Images fetched successfully
+ *       404:
+ *         description: Product not found
+ */
+router.get(
+    "/:id/images",
+    listProductImagesController
+);
+
+/**
+ * @swagger
+ * /api/v1/products/{id}/images/{imageId}:
+ *   delete:
+ *     summary: Delete a product image
+ *     tags: [Products]
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *       - name: imageId
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     responses:
+ *       200:
+ *         description: Image deleted successfully
+ *       404:
+ *         description: Product or image not found
+ */
+router.delete(
+    "/:id/images/:imageId",
+    deleteProductImageController
+);
 
 /**
  * @swagger

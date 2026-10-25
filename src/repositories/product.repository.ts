@@ -35,6 +35,13 @@ import {
     UpdateProductDto
 } from "../dtos/product/update-product.dto";
 
+import {
+    findProductImagesByProductIdRepository,
+    ProductImageRecord
+} from "./product-image.repository";
+
+import { OutboxRepository } from "./outbox.repository";
+
 /**
  * Plain application-level product type.
  *
@@ -75,6 +82,7 @@ export interface ProductCategoryRow
 export interface ProductWithCategories
     extends ProductRecord {
     categoryIds: string[];
+    images?: ProductImageRecord[];
 }
 
 export interface ProductCursor {
@@ -96,13 +104,17 @@ export const createProductRepository =
         const connection =
             await pool.getConnection();
 
+        const outboxRepository = new OutboxRepository();
+
         try {
             await connection.beginTransaction();
+
+            const productId = randomUUID();
 
             await connection.execute(
                 createProductQuery,
                 [
-                    randomUUID(),
+                    productId,
                     data.name.trim(),
                     slug,
                     data.description?.trim() ?? null,
@@ -140,6 +152,27 @@ export const createProductRepository =
                     ]
                 );
             }
+
+            await outboxRepository.create(connection, {
+                id: randomUUID(),
+                eventType: "ProductCreated",
+                aggregateType: "product",
+                aggregateId: product.id,
+                payload: {
+                    eventType: "ProductCreated",
+                    productId: product.id,
+                    id: product.id,
+                    sku: product.sku,
+                    name: product.name,
+                    slug: product.slug,
+                    stockQuantity:
+                        product.stock_quantity,
+                    initialQuantity:
+                        product.stock_quantity,
+                    price: product.price,
+                    currency: (product as any).currency
+                }
+            });
 
             await connection.commit();
 
@@ -196,6 +229,11 @@ export const findProductByIdRepository =
                 [id]
             );
 
+        const images =
+            await findProductImagesByProductIdRepository(
+                id
+            );
+
         const product =
             rows[0];
 
@@ -218,7 +256,8 @@ export const findProductByIdRepository =
                 categoryRows.map(
                     (row) =>
                         row.category_id
-                )
+                ),
+            images
         };
     };
 

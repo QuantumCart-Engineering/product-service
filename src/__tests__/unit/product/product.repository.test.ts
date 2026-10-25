@@ -142,9 +142,31 @@ describe("Product Repository", () => {
                 connection.beginTransaction
             ).toHaveBeenCalledTimes(1);
 
+            /*
+             * 1. product insert
+             * 2. product lookup
+             * 3. category mapping
+             * 4. ProductCreated outbox event
+             */
             expect(
                 connection.execute
-            ).toHaveBeenCalledTimes(3);
+            ).toHaveBeenCalledTimes(4);
+
+            const outboxCall =
+                connection.execute.mock.calls[3];
+            const outboxPayload = JSON.parse(
+                outboxCall[1][4]
+            );
+
+            expect(outboxCall[1][1]).toBe("ProductCreated");
+            expect(outboxCall[1][2]).toBe("product");
+            expect(outboxCall[1][3]).toBe(product.id);
+            expect(outboxPayload).toMatchObject({
+                eventType: "ProductCreated",
+                productId: product.id,
+                stockQuantity: 50,
+                initialQuantity: 50
+            });
 
             expect(
                 connection.commit
@@ -207,9 +229,13 @@ describe("Product Repository", () => {
                     "iphone-17"
                 );
 
+            /*
+             * product insert, product lookup, two category
+             * mappings and the ProductCreated outbox event.
+             */
             expect(
                 connection.execute
-            ).toHaveBeenCalledTimes(4);
+            ).toHaveBeenCalledTimes(5);
 
             expect(
                 connection.commit
@@ -318,6 +344,9 @@ describe("Product Repository", () => {
                                 categoryId
                         }
                     ]
+                ])
+                .mockResolvedValueOnce([
+                    []
                 ]);
 
             const result =
@@ -327,13 +356,14 @@ describe("Product Repository", () => {
 
             expect(
                 mockedPool.query
-            ).toHaveBeenCalledTimes(2);
+            ).toHaveBeenCalledTimes(3);
 
             expect(result).toMatchObject({
                 ...product,
                 categoryIds: [
                     categoryId
-                ]
+                ],
+                images: []
             });
         });
 

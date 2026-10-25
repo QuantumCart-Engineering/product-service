@@ -30,6 +30,12 @@ COPY --from=builder /app/dist ./dist
 
 COPY --from=builder /app/migrations ./migrations
 
+# Create the upload directory (owned by the unprivileged node user) before
+# the image is built, so the named volume mounted at this path inherits the
+# correct ownership when it is first initialised.
+RUN mkdir -p /app/uploads \
+    && chown -R node:node /app/uploads
+
 # Run the application as the non-root node user
 USER node
 

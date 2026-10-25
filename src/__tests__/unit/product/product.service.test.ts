@@ -389,9 +389,10 @@ describe("Product Service", () => {
                 productId
             );
 
-            expect(result).toEqual(
-                product
-            );
+            expect(result).toEqual({
+                ...product,
+                images: []
+            });
         });
 
         it("should reject when product does not exist", async () => {
@@ -407,6 +408,11 @@ describe("Product Service", () => {
             );
         });
     });
+
+    const productWithImages = {
+        ...product,
+        images: []
+    };
 
     describe("getProductsService", () => {
         it("should return active products", async () => {
@@ -431,7 +437,10 @@ describe("Product Service", () => {
             );
 
             expect(result).toEqual({
-                products,
+                products: products.map((item) => ({
+                    ...item,
+                    images: []
+                })),
                 hasMore: false
             });
         });
@@ -487,7 +496,7 @@ describe("Product Service", () => {
 
             expect(result).toEqual({
                 products: [
-                    product
+                    productWithImages
                 ],
                 hasMore: false
             });
@@ -525,7 +534,7 @@ describe("Product Service", () => {
 
             expect(result).toEqual({
                 products: [
-                    product
+                    productWithImages
                 ],
                 hasMore: false
             });
@@ -565,7 +574,7 @@ describe("Product Service", () => {
 
             expect(result).toEqual({
                 products: [
-                    product
+                    productWithImages
                 ],
                 hasMore: false
             });
@@ -592,7 +601,7 @@ describe("Product Service", () => {
 
             expect(result).toEqual({
                 products: [
-                    product
+                    productWithImages
                 ],
                 hasMore: false
             });
@@ -627,7 +636,7 @@ describe("Product Service", () => {
 
             expect(result).toEqual({
                 products: [
-                    product
+                    productWithImages
                 ],
                 hasMore: false
             });

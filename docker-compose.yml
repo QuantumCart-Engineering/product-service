@@ -63,8 +63,15 @@ services:
       DB_ROOT_USER: ${DB_ROOT_USER}
       DB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
 
+      # Product image storage (local disk backed by a named volume).
+      UPLOAD_DIR: /app/uploads
+      UPLOAD_MAX_FILE_SIZE_BYTES: ${UPLOAD_MAX_FILE_SIZE_BYTES:-5242880}
+
     ports:
       - "8002:8002"
+
+    volumes:
+      - product_uploads:/app/uploads
 
     depends_on:
       mysql:
@@ -79,3 +86,4 @@ networks:
 
 volumes:
   product_mysql_data:
+  product_uploads:
