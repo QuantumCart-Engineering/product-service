@@ -1,9 +1,10 @@
-import request from "supertest";
 import { randomUUID } from "crypto";
 import { RowDataPacket } from "mysql2";
 
 import app from "../../../../app";
 import pool from "../../../../config/database";
+
+import { createAdminAgent } from "../../../helpers/auth";
 
 interface CategoryDatabaseRow
     extends RowDataPacket {
@@ -40,48 +41,36 @@ describe("Category API - integration", () => {
     let parentCategoryId: string;
     let childCategoryId: string;
 
+    let agent: Awaited<
+        ReturnType<typeof createAdminAgent>
+    >;
+
+    beforeAll(async () => {
+        agent =
+            await createAdminAgent(app);
+    });
+
     afterAll(async () => {
-        // Delete child first because it references
-        // the parent category.
-        if (childCategoryId) {
-            await pool.execute(
-                `
-                DELETE FROM categories
-                WHERE id = ?
-                `,
-                [childCategoryId]
-            );
+        try {
+            // Delete child first because it references the parent category.
+            // Hard-delete test rows to avoid polluting the dev/customer catalogue.
+            if (childCategoryId) {
+                await pool.execute(`DELETE FROM categories WHERE id = ?`, [childCategoryId]);
+            }
+            if (parentCategoryId) {
+                await pool.execute(`DELETE FROM categories WHERE id = ?`, [parentCategoryId]);
+            }
+            // Safety cleanup by known test names.
+            await pool.execute(`DELETE FROM categories WHERE name IN (?, ?)`, [parentCategory.name, childCategory.name]);
+        } finally {
+            await pool.end();
         }
-
-        if (parentCategoryId) {
-            await pool.execute(
-                `
-                DELETE FROM categories
-                WHERE id = ?
-                `,
-                [parentCategoryId]
-            );
-        }
-
-        // Safety cleanup.
-        await pool.execute(
-            `
-            DELETE FROM categories
-            WHERE name IN (?, ?)
-            `,
-            [
-                parentCategory.name,
-                childCategory.name
-            ]
-        );
-
-        await pool.end();
     });
 
     describe("POST /api/v1/categories", () => {
         it("should create a parent category successfully", async () => {
             const response =
-                await request(app)
+                await agent
                     .post(
                         "/api/v1/categories"
                     )
@@ -146,7 +135,7 @@ describe("Category API - integration", () => {
 
         it("should create a child category successfully", async () => {
             const response =
-                await request(app)
+                await agent
                     .post(
                         "/api/v1/categories"
                     )
@@ -205,7 +194,7 @@ describe("Category API - integration", () => {
 
         it("should reject duplicate category name", async () => {
             const response =
-                await request(app)
+                await agent
                     .post(
                         "/api/v1/categories"
                     )
@@ -224,7 +213,7 @@ describe("Category API - integration", () => {
 
         it("should reject non-existing parent category", async () => {
             const response =
-                await request(app)
+                await agent
                     .post(
                         "/api/v1/categories"
                     )
@@ -245,7 +234,7 @@ describe("Category API - integration", () => {
 
         it("should reject invalid category data", async () => {
             const response =
-                await request(app)
+                await agent
                     .post(
                         "/api/v1/categories"
                     )
@@ -269,7 +258,7 @@ describe("Category API - integration", () => {
     describe("GET /api/v1/categories", () => {
         it("should return active categories", async () => {
             const response =
-                await request(app)
+                await agent
                     .get(
                         "/api/v1/categories"
                     )
@@ -317,7 +306,7 @@ describe("Category API - integration", () => {
     describe("GET /api/v1/categories/:id", () => {
         it("should return category by id", async () => {
             const response =
-                await request(app)
+                await agent
                     .get(
                         `/api/v1/categories/${parentCategoryId}`
                     )
@@ -343,7 +332,7 @@ describe("Category API - integration", () => {
 
         it("should return 404 for non-existing category", async () => {
             const response =
-                await request(app)
+                await agent
                     .get(
                         `/api/v1/categories/${randomUUID()}`
                     )
@@ -366,7 +355,7 @@ describe("Category API - integration", () => {
                 "Updated integration test category";
 
             const response =
-                await request(app)
+                await agent
                     .put(
                         `/api/v1/categories/${childCategoryId}`
                     )
@@ -432,7 +421,7 @@ describe("Category API - integration", () => {
 
         it("should reject category becoming its own parent", async () => {
             const response =
-                await request(app)
+                await agent
                     .put(
                         `/api/v1/categories/${childCategoryId}`
                     )
@@ -453,7 +442,7 @@ describe("Category API - integration", () => {
 
         it("should reject duplicate category name", async () => {
             const response =
-                await request(app)
+                await agent
                     .put(
                         `/api/v1/categories/${childCategoryId}`
                     )
@@ -474,7 +463,7 @@ describe("Category API - integration", () => {
     describe("DELETE /api/v1/categories/:id", () => {
         it("should soft delete the child category", async () => {
             const response =
-                await request(app)
+                await agent
                     .delete(
                         `/api/v1/categories/${childCategoryId}`
                     )
@@ -512,7 +501,7 @@ describe("Category API - integration", () => {
 
         it("should reject deleting an already inactive category", async () => {
             const response =
-                await request(app)
+                await agent
                     .delete(
                         `/api/v1/categories/${childCategoryId}`
                     )

@@ -1,10 +1,13 @@
-import request from "supertest";
-
 import app from "../../../../app";
 
 import pool from "../../../../config/database";
 
+import { createAdminAgent } from "../../../helpers/auth";
+
 describe("Product API - integration", () => {
+    let agent: Awaited<
+        ReturnType<typeof createAdminAgent>
+    >;
     let categoryId: string;
     let secondCategoryId: string;
     let productId: string;
@@ -17,7 +20,7 @@ describe("Product API - integration", () => {
         slug: string
     ) => {
         const response =
-            await request(app)
+            await agent
                 .post(
                     "/api/v1/categories"
                 )
@@ -36,6 +39,9 @@ describe("Product API - integration", () => {
     };
 
     beforeAll(async () => {
+        agent =
+            await createAdminAgent(app);
+
         categoryId =
             await createCategory(
                 `Integration Electronics ${uniqueSuffix}`,
@@ -51,16 +57,31 @@ describe("Product API - integration", () => {
 
     afterAll(async () => {
         /*
-         * Close database pool after
-         * integration tests complete.
+         * Clean up test-created rows to avoid polluting the dev catalogue.
+         * Delete product-category links and products before categories.
          */
-        await pool.end();
+        try {
+            const [productRows] = await pool.execute(
+                `SELECT id FROM products WHERE sku LIKE ? OR name LIKE ?`,
+                [`%-${uniqueSuffix}`, `% ${uniqueSuffix}`]
+            ) as any[];
+            const productIds = (productRows as any[]).map((r: any) => r.id);
+            if (productIds.length > 0) {
+                const ph = productIds.map(() => '?').join(', ');
+                await pool.execute(`DELETE FROM product_categories WHERE product_id IN (${ph})`, productIds);
+                await pool.execute(`DELETE FROM products WHERE id IN (${ph})`, productIds);
+            }
+            if (secondCategoryId) await pool.execute(`DELETE FROM categories WHERE id = ?`, [secondCategoryId]);
+            if (categoryId) await pool.execute(`DELETE FROM categories WHERE id = ?`, [categoryId]);
+        } finally {
+            await pool.end();
+        }
     });
 
     describe("POST /api/v1/products", () => {
         it("should create a product successfully", async () => {
             const response =
-                await request(app)
+                await agent
                     .post(
                         "/api/v1/products"
                     )
@@ -70,7 +91,6 @@ describe("Product API - integration", () => {
                             "Integration test product",
                         price: 79999,
                         sku: `INT-SKU-${uniqueSuffix}`,
-                        stockQuantity: 50,
                         categoryIds: [
                             categoryId
                         ]
@@ -106,7 +126,7 @@ describe("Product API - integration", () => {
 
         it("should create a product with multiple categories", async () => {
             const response =
-                await request(app)
+                await agent
                     .post(
                         "/api/v1/products"
                     )
@@ -116,7 +136,6 @@ describe("Product API - integration", () => {
                             "Multiple category product",
                         price: 49999,
                         sku: `MULTI-SKU-${uniqueSuffix}`,
-                        stockQuantity: 20,
                         categoryIds: [
                             categoryId,
                             secondCategoryId
@@ -138,7 +157,7 @@ describe("Product API - integration", () => {
 
         it("should reject duplicate SKU", async () => {
             const response =
-                await request(app)
+                await agent
                     .post(
                         "/api/v1/products"
                     )
@@ -148,7 +167,6 @@ describe("Product API - integration", () => {
                             "Duplicate SKU test",
                         price: 29999,
                         sku: `INT-SKU-${uniqueSuffix}`,
-                        stockQuantity: 10,
                         categoryIds: [
                             categoryId
                         ]
@@ -165,7 +183,7 @@ describe("Product API - integration", () => {
 
         it("should reject duplicate product name", async () => {
             const response =
-                await request(app)
+                await agent
                     .post(
                         "/api/v1/products"
                     )
@@ -175,7 +193,6 @@ describe("Product API - integration", () => {
                             "Duplicate name test",
                         price: 89999,
                         sku: `DUP-NAME-SKU-${uniqueSuffix}`,
-                        stockQuantity: 10,
                         categoryIds: [
                             categoryId
                         ]
@@ -192,7 +209,7 @@ describe("Product API - integration", () => {
 
         it("should reject non-existing category", async () => {
             const response =
-                await request(app)
+                await agent
                     .post(
                         "/api/v1/products"
                     )
@@ -202,7 +219,6 @@ describe("Product API - integration", () => {
                             "Invalid category test",
                         price: 19999,
                         sku: `INVALID-CAT-${uniqueSuffix}`,
-                        stockQuantity: 10,
                         categoryIds: [
                             "550e8400-e29b-41d4-a716-446655440999"
                         ]
@@ -219,7 +235,7 @@ describe("Product API - integration", () => {
 
         it("should reject invalid product data", async () => {
             const response =
-                await request(app)
+                await agent
                     .post(
                         "/api/v1/products"
                     )
@@ -227,7 +243,6 @@ describe("Product API - integration", () => {
                         name: "",
                         price: -100,
                         sku: "",
-                        stockQuantity: -1,
                         categoryIds: []
                     });
 
@@ -244,7 +259,7 @@ describe("Product API - integration", () => {
     describe("GET /api/v1/products", () => {
         it("should return active products", async () => {
             const response =
-                await request(app)
+                await agent
                     .get(
                         "/api/v1/products"
                     );
@@ -274,7 +289,7 @@ describe("Product API - integration", () => {
 
         it("should respect limit query parameter", async () => {
             const response =
-                await request(app)
+                await agent
                     .get(
                         "/api/v1/products"
                     )
@@ -297,7 +312,7 @@ describe("Product API - integration", () => {
 
         it("should filter products by category", async () => {
             const response =
-                await request(app)
+                await agent
                     .get(
                         "/api/v1/products"
                     )
@@ -322,7 +337,7 @@ describe("Product API - integration", () => {
 
         it("should search products", async () => {
             const response =
-                await request(app)
+                await agent
                     .get(
                         "/api/v1/products"
                     )
@@ -348,7 +363,7 @@ describe("Product API - integration", () => {
 
         it("should reject invalid limit", async () => {
             const response =
-                await request(app)
+                await agent
                     .get(
                         "/api/v1/products"
                     )
@@ -367,7 +382,7 @@ describe("Product API - integration", () => {
 
         it("should reject invalid category ID", async () => {
             const response =
-                await request(app)
+                await agent
                     .get(
                         "/api/v1/products"
                     )
@@ -387,7 +402,7 @@ describe("Product API - integration", () => {
 
         it("should paginate products using cursor", async () => {
             const firstResponse =
-                await request(app)
+                await agent
                     .get(
                         "/api/v1/products"
                     )
@@ -413,7 +428,7 @@ describe("Product API - integration", () => {
                     .nextCursor;
 
             const secondResponse =
-                await request(app)
+                await agent
                     .get(
                         "/api/v1/products"
                     )
@@ -455,7 +470,7 @@ describe("Product API - integration", () => {
 
         it("should reject an invalid cursor", async () => {
             const response =
-                await request(app)
+                await agent
                     .get(
                         "/api/v1/products"
                     )
@@ -483,7 +498,7 @@ describe("Product API - integration", () => {
     describe("GET /api/v1/products/:id", () => {
         it("should return product by id", async () => {
             const response =
-                await request(app)
+                await agent
                     .get(
                         `/api/v1/products/${productId}`
                     );
@@ -503,7 +518,7 @@ describe("Product API - integration", () => {
 
         it("should return 404 for non-existing product", async () => {
             const response =
-                await request(app)
+                await agent
                     .get(
                         "/api/v1/products/550e8400-e29b-41d4-a716-446655440999"
                     );
@@ -521,7 +536,7 @@ describe("Product API - integration", () => {
     describe("PUT /api/v1/products/:id", () => {
         it("should update product successfully", async () => {
             const response =
-                await request(app)
+                await agent
                     .put(
                         `/api/v1/products/${productId}`
                     )
@@ -551,7 +566,7 @@ describe("Product API - integration", () => {
 
         it("should reject empty update", async () => {
             const response =
-                await request(app)
+                await agent
                     .put(
                         `/api/v1/products/${productId}`
                     )
@@ -568,7 +583,7 @@ describe("Product API - integration", () => {
 
         it("should reject duplicate SKU during update", async () => {
             const response =
-                await request(app)
+                await agent
                     .put(
                         `/api/v1/products/${productId}`
                     )
@@ -587,7 +602,7 @@ describe("Product API - integration", () => {
 
         it("should reject non-existing product during update", async () => {
             const response =
-                await request(app)
+                await agent
                     .put(
                         "/api/v1/products/550e8400-e29b-41d4-a716-446655440999"
                     )
@@ -608,7 +623,7 @@ describe("Product API - integration", () => {
     describe("DELETE /api/v1/products/:id", () => {
         it("should soft delete the product", async () => {
             const response =
-                await request(app)
+                await agent
                     .delete(
                         `/api/v1/products/${productId}`
                     );
@@ -630,7 +645,7 @@ describe("Product API - integration", () => {
 
         it("should reject deleting an already inactive product", async () => {
             const response =
-                await request(app)
+                await agent
                     .delete(
                         `/api/v1/products/${productId}`
                     );
@@ -646,7 +661,7 @@ describe("Product API - integration", () => {
 
         it("should return 404 for non-existing product", async () => {
             const response =
-                await request(app)
+                await agent
                     .delete(
                         "/api/v1/products/550e8400-e29b-41d4-a716-446655440999"
                     );

@@ -130,11 +130,10 @@ describe("Product Repository", () => {
                             "Latest Apple smartphone",
                         price: 79999,
                         sku: "IPH17-128-BLK",
-                        stockQuantity: 50,
                         categoryIds: [
                             categoryId
                         ]
-                    },
+                    } as any,
                     "iphone-17"
                 );
 
@@ -164,8 +163,7 @@ describe("Product Repository", () => {
             expect(outboxPayload).toMatchObject({
                 eventType: "ProductCreated",
                 productId: product.id,
-                stockQuantity: 50,
-                initialQuantity: 50
+                initialQuantity: 0
             });
 
             expect(
@@ -223,9 +221,8 @@ describe("Product Repository", () => {
                         name: "iPhone 17",
                         price: 79999,
                         sku: "IPH17-128-BLK",
-                        stockQuantity: 50,
                         categoryIds
-                    },
+                    } as any,
                     "iphone-17"
                 );
 
@@ -262,15 +259,14 @@ describe("Product Repository", () => {
                         name: "iPhone 17",
                         price: 79999,
                         sku: "IPH17-128-BLK",
-                        stockQuantity: 50,
                         categoryIds: [
                             categoryId
                         ]
-                    },
+                    } as any,
                     "iphone-17"
                 )
             ).rejects.toThrow(
-                "Database insert failed"
+                "Product was created but could not be retrieved"
             );
 
             expect(
@@ -306,11 +302,10 @@ describe("Product Repository", () => {
                         name: "iPhone 17",
                         price: 79999,
                         sku: "IPH17-128-BLK",
-                        stockQuantity: 50,
                         categoryIds: [
                             categoryId
                         ]
-                    },
+                    } as any,
                     "iphone-17"
                 )
             ).rejects.toThrow(
@@ -510,6 +505,45 @@ describe("Product Repository", () => {
             expect(
                 connection.release
             ).toHaveBeenCalledTimes(1);
+        });
+
+        it("should not write stock quantity to the products table", async () => {
+            const connection =
+                createConnectionMock();
+
+            connection.execute
+                .mockResolvedValueOnce([
+                    {
+                        affectedRows: 1
+                    } as ResultSetHeader
+                ])
+                .mockResolvedValueOnce([
+                    [product]
+                ]);
+
+            connection.query.mockResolvedValueOnce([
+                [
+                    {
+                        category_id:
+                            categoryId
+                    }
+                ]
+            ]);
+
+            await updateProductRepository(
+                productId,
+                {
+                    name: "iPhone 17 Plus"
+                },
+                product
+            );
+
+            const updateCall =
+                connection.execute.mock.calls[0];
+
+            expect(updateCall[0]).not.toContain(
+                "stock_quantity"
+            );
         });
 
         it("should replace category mappings when categoryIds are provided", async () => {

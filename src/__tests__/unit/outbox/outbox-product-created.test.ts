@@ -5,12 +5,14 @@ import { OutboxPublisherService } from "../../../services/outbox-publisher.servi
 
 jest.mock("../../../clients/rabbitmq.client", () => ({
   rabbitMQClient: {
+    connect: jest.fn(),
     getChannel: jest.fn(),
     getExchange: jest.fn()
   }
 }));
 
 const mockedRabbitMQClient = rabbitMQClient as unknown as {
+  connect: jest.Mock;
   getChannel: jest.Mock;
   getExchange: jest.Mock;
 };

@@ -6,7 +6,6 @@ describe("validateCreateProduct", () => {
         description: "Latest Apple smartphone",
         price: 79999,
         sku: "IPH17-128-BLK",
-        stockQuantity: 50,
         categoryIds: [
             "550e8400-e29b-41d4-a716-446655440000"
         ]
@@ -149,34 +148,12 @@ describe("validateCreateProduct", () => {
         );
     });
 
-    it("should reject negative stock quantity", () => {
+    it("should ignore legacy stockQuantity field", () => {
         expect(() =>
             validateCreateProduct({
                 ...validProduct,
                 stockQuantity: -1
-            })
-        ).toThrow(
-            "Stock quantity must be a non-negative integer"
-        );
-    });
-
-    it("should reject decimal stock quantity", () => {
-        expect(() =>
-            validateCreateProduct({
-                ...validProduct,
-                stockQuantity: 10.5
-            })
-        ).toThrow(
-            "Stock quantity must be a non-negative integer"
-        );
-    });
-
-    it("should accept zero stock quantity", () => {
-        expect(() =>
-            validateCreateProduct({
-                ...validProduct,
-                stockQuantity: 0
-            })
+            } as any)
         ).not.toThrow();
     });
 

@@ -36,6 +36,35 @@ services:
     networks:
       - quantumcart-network
 
+  product-redis:
+    image: redis:7-alpine
+    container_name: quantumcart-product-redis
+
+    restart: unless-stopped
+
+    command:
+      [
+        "redis-server",
+        "--appendonly",
+        "yes",
+        "--maxmemory",
+        "256mb",
+        "--maxmemory-policy",
+        "allkeys-lru"
+      ]
+
+    volumes:
+      - product_redis_data:/data
+
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+    networks:
+      - quantumcart-network
+
   product-service:
     build:
       context: .
@@ -48,6 +77,8 @@ services:
     environment:
       NODE_ENV: production
       PORT: 8002
+
+      IDENTITY_SERVICE_URL: http://quantumcart-identity-service:8001
 
       # CORS (comma separated). Defaults to the local storefront origin so a
       # browser request never gets rejected by the downstream service.
@@ -67,6 +98,18 @@ services:
       UPLOAD_DIR: /app/uploads
       UPLOAD_MAX_FILE_SIZE_BYTES: ${UPLOAD_MAX_FILE_SIZE_BYTES:-5242880}
 
+      REDIS_ENABLED: "true"
+      REDIS_HOST: product-redis
+      REDIS_PORT: 6379
+      REDIS_KEY_PREFIX: "quantumcart:product:"
+
+      # Shared event broker. Start inventory-service's RabbitMQ first.
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-inventory-rabbitmq}
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      RABBITMQ_EXCHANGE: ${RABBITMQ_EXCHANGE:-quantumcart.events}
+
     ports:
       - "8002:8002"
 
@@ -75,6 +118,8 @@ services:
 
     depends_on:
       mysql:
+        condition: service_healthy
+      product-redis:
         condition: service_healthy
 
     networks:
@@ -87,3 +132,4 @@ networks:
 volumes:
   product_mysql_data:
   product_uploads:
+  product_redis_data:

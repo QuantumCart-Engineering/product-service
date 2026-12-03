@@ -9,6 +9,7 @@ import pool, {
 import { rabbitMQClient } from "./clients/rabbitmq.client";
 import { OutboxRepository } from "./repositories/outbox.repository";
 import { OutboxPublisherService } from "./services/outbox-publisher.service";
+import { redisCache } from "./cache/redis-cache.service";
 
 const outboxRepository = new OutboxRepository();
 const outboxPublisherService = new OutboxPublisherService(outboxRepository);
@@ -18,6 +19,8 @@ const startServer = async () => {
     await checkDatabaseConnection();
 
     console.log("Database connection established.");
+
+    await redisCache.connect();
 
     try {
       await rabbitMQClient.connect();
@@ -38,6 +41,8 @@ const startServer = async () => {
       } catch (e) {
         console.error(e);
       }
+
+      await redisCache.close();
 
       server.close(async (error) => {
         if (error) {

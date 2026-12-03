@@ -82,7 +82,6 @@ describe("Product Controller", () => {
             "Latest Apple smartphone",
         price: 79999,
         sku: "IPH17-128-BLK",
-        stockQuantity: 50,
         categoryIds: [
             categoryId
         ]
@@ -169,7 +168,6 @@ describe("Product Controller", () => {
                         name: "",
                         price: 79999,
                         sku: "SKU-1",
-                        stockQuantity: 10,
                         categoryIds: [
                             categoryId
                         ]
@@ -696,6 +694,34 @@ describe("Product Controller", () => {
                 data:
                     updatedProduct
             });
+        });
+
+        it("should reject legacy stock-only updates", async () => {
+            const req =
+                createMockRequest({
+                    params: {
+                        id: productId
+                    },
+                    body: {
+                        stockQuantity: 5
+                    }
+                });
+
+            const res =
+                createMockResponse();
+
+            await expect(
+                updateProductController(
+                    req,
+                    res
+                )
+            ).rejects.toThrow(
+                "At least one field is required for update"
+            );
+
+            expect(
+                mockedUpdateProductService
+            ).not.toHaveBeenCalled();
         });
 
         it("should reject invalid update data", async () => {

@@ -46,27 +46,13 @@ export class OutboxRepository {
   }
 
   async findPendingEvents(limit: number): Promise<OutboxEventRecord[]> {
-    const connection = await pool.getConnection();
-    try {
-      await connection.beginTransaction();
-      const [rows] = await connection.query<OutboxEventRecord[]>(
-        `${outboxQueries.findPendingEvents.replace('LIMIT ?', `LIMIT ${Number(limit)}`)} FOR UPDATE`
-      );
-      await connection.commit();
-      return rows;
-    } catch (error) {
-      await connection.rollback();
-      try {
-        const [rows] = await pool.query<OutboxEventRecord[]>(
-          outboxQueries.findPendingEvents.replace('LIMIT ?', `LIMIT ${Number(limit)}`)
-        );
-        return rows;
-      } catch (e2) {
-        throw error;
-      }
-    } finally {
-      connection.release();
-    }
+    const safeLimit = Math.max(1, Math.floor(limit));
+    const [rows] = await pool.query<OutboxEventRecord[]>(
+      outboxQueries.findPendingEvents,
+      [safeLimit]
+    );
+
+    return rows;
   }
 
   async markAsPublished(id: string): Promise<void> {

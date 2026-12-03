@@ -70,7 +70,6 @@ export const updateProductQuery = `
         description = ?,
         price = ?,
         sku = ?,
-        stock_quantity = ?,
         updated_at = CURRENT_TIMESTAMP
     WHERE id = ?
 `;

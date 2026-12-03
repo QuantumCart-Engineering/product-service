@@ -25,6 +25,10 @@ import {
     findCategoryById
 } from "../../../repositories/category.repository";
 
+import {
+    fetchInventoryStock
+} from "../../../clients/inventory.client";
+
 jest.mock(
     "../../../repositories/product.repository",
     () => ({
@@ -59,6 +63,14 @@ jest.mock(
     "../../../repositories/category.repository",
     () => ({
         findCategoryById:
+            jest.fn()
+    })
+);
+
+jest.mock(
+    "../../../clients/inventory.client",
+    () => ({
+        fetchInventoryStock:
             jest.fn()
     })
 );
@@ -101,6 +113,11 @@ const mockedUpdateProductRepository =
 
 const mockedFindCategoryById =
     findCategoryById as jest.Mock;
+
+const mockedFetchInventoryStock =
+    fetchInventoryStock as jest.Mock;
+
+// Inventory adjustments are not handled by Product Service.
 
 describe("Product Service", () => {
     const productId =
@@ -152,6 +169,14 @@ describe("Product Service", () => {
 
     beforeEach(() => {
         jest.clearAllMocks();
+
+        mockedFetchInventoryStock
+            .mockResolvedValue({
+                availableQuantity: 50,
+                reservedQuantity: 0
+            });
+
+        // no inventory adjustment mocks needed
     });
 
     describe("createProductService", () => {
@@ -161,7 +186,6 @@ describe("Product Service", () => {
                 "Latest Apple smartphone",
             price: 79999,
             sku: "IPH17-128-BLK",
-            stockQuantity: 50,
             categoryIds: [
                 categoryId
             ]
@@ -395,6 +419,49 @@ describe("Product Service", () => {
             });
         });
 
+        it("should return live inventory stock", async () => {
+            mockedFindProductByIdRepository
+                .mockResolvedValue(product);
+
+            mockedFetchInventoryStock
+                .mockResolvedValue({
+                    availableQuantity: 7,
+                    reservedQuantity: 2
+                });
+
+            const result =
+                await getProductByIdService(
+                    productId
+                );
+
+            expect(
+                mockedFetchInventoryStock
+            ).toHaveBeenCalledWith(productId);
+
+            expect(result.stock_quantity).toBe(7);
+            expect(
+                result.stock_unavailable
+            ).toBeUndefined();
+        });
+
+        it("should mark stock unavailable when inventory cannot be read", async () => {
+            mockedFindProductByIdRepository
+                .mockResolvedValue(product);
+
+            mockedFetchInventoryStock
+                .mockRejectedValue(
+                    new Error("inventory offline")
+                );
+
+            const result =
+                await getProductByIdService(
+                    productId
+                );
+
+            expect(result.stock_quantity).toBe(0);
+            expect(result.stock_unavailable).toBe(true);
+        });
+
         it("should reject when product does not exist", async () => {
             mockedFindProductByIdRepository
                 .mockResolvedValue(null);
@@ -443,6 +510,52 @@ describe("Product Service", () => {
                 })),
                 hasMore: false
             });
+        });
+
+        it("should enrich listed products with live inventory stock", async () => {
+            mockedGetActiveProductsRepository
+                .mockResolvedValue([product]);
+
+            mockedFetchInventoryStock
+                .mockResolvedValue({
+                    availableQuantity: 9,
+                    reservedQuantity: 1
+                });
+
+            const result =
+                await getProductsService({
+                    limit: 20
+                });
+
+            expect(
+                mockedFetchInventoryStock
+            ).toHaveBeenCalledWith(productId);
+
+            expect(
+                result.products[0].stock_quantity
+            ).toBe(9);
+        });
+
+        it("should mark listed products unavailable when inventory cannot be read", async () => {
+            mockedGetActiveProductsRepository
+                .mockResolvedValue([product]);
+
+            mockedFetchInventoryStock
+                .mockRejectedValue(
+                    new Error("inventory offline")
+                );
+
+            const result =
+                await getProductsService({
+                    limit: 20
+                });
+
+            expect(
+                result.products[0].stock_quantity
+            ).toBe(0);
+            expect(
+                result.products[0].stock_unavailable
+            ).toBe(true);
         });
 
         it("should set hasMore when result count equals limit", async () => {
@@ -739,6 +852,24 @@ describe("Product Service", () => {
 
             expect(result).toEqual(
                 updatedProduct
+            );
+        });
+
+        it("should ignore legacy stockQuantity in product updates", async () => {
+            mockedFindProductByIdRepository
+                .mockResolvedValue(product);
+            mockedUpdateProductRepository
+                .mockResolvedValue(product);
+
+            await updateProductService(
+                productId,
+                { stockQuantity: 12 } as any
+            );
+
+            expect(mockedUpdateProductRepository).toHaveBeenCalledWith(
+                productId,
+                {},
+                expect.any(Object)
             );
         });
 

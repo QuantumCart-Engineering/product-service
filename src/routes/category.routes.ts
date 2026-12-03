@@ -8,6 +8,11 @@ import {
     deleteCategory
 } from "../controllers/category.controller";
 
+import {
+    authMiddleware,
+    requireAdmin
+} from "../middlewares/auth.middleware";
+
 const router = Router();
 
 /**
@@ -42,7 +47,12 @@ const router = Router();
  *             schema:
  *               $ref: '#/components/schemas/ErrorResponse'
  */
-router.post("/", createCategory);
+router.post(
+    "/",
+    authMiddleware,
+    requireAdmin,
+    createCategory
+);
 
 /**
  * @swagger
@@ -110,7 +120,12 @@ router.get("/:id", getCategoryById);
  *       409:
  *         description: Category name or slug already exists
  */
-router.put("/:id", updateCategory);
+router.put<{ id: string }>(
+    "/:id",
+    authMiddleware,
+    requireAdmin,
+    updateCategory
+);
 
 /**
  * @swagger
@@ -133,6 +148,11 @@ router.put("/:id", updateCategory);
  *       404:
  *         description: Category not found
  */
-router.delete("/:id", deleteCategory);
+router.delete<{ id: string }>(
+    "/:id",
+    authMiddleware,
+    requireAdmin,
+    deleteCategory
+);
 
 export default router;

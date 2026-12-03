@@ -3,6 +3,7 @@ import amqp, { ChannelModel, ConfirmChannel } from "amqplib";
 class RabbitMQClient {
   private connection: ChannelModel | null = null;
   private channel: ConfirmChannel | null = null;
+  private connectPromise: Promise<void> | null = null;
   private exchange: string = process.env.RABBITMQ_EXCHANGE || "quantumcart.events";
 
   async connect(): Promise<void> {
@@ -10,6 +11,20 @@ class RabbitMQClient {
       return;
     }
 
+    if (this.connectPromise) {
+      return this.connectPromise;
+    }
+
+    this.connectPromise = this.openConnection();
+
+    try {
+      await this.connectPromise;
+    } finally {
+      this.connectPromise = null;
+    }
+  }
+
+  private async openConnection(): Promise<void> {
     const user = process.env.RABBITMQ_USER;
     const password = process.env.RABBITMQ_PASSWORD;
     const host = process.env.RABBITMQ_HOST || "localhost";
@@ -23,10 +38,46 @@ class RabbitMQClient {
       password
     )}@${host}:${port}`;
 
-    this.connection = await amqp.connect(url);
-    this.channel = await this.connection.createConfirmChannel();
-    await this.channel.assertExchange(this.exchange, "topic", { durable: true });
-    console.log("RabbitMQ connected successfully.");
+    const connection = await amqp.connect(url);
+    this.connection = connection;
+
+    connection.on("error", (error) => {
+      console.error("RabbitMQ connection error:", error);
+    });
+
+    connection.on("close", () => {
+      if (this.connection === connection) {
+        this.connection = null;
+        this.channel = null;
+      }
+    });
+
+    try {
+      const channel = await connection.createConfirmChannel();
+      this.channel = channel;
+
+      channel.on("close", () => {
+        if (this.channel === channel) {
+          this.channel = null;
+        }
+      });
+
+      await channel.assertExchange(this.exchange, "topic", { durable: true });
+      console.log("RabbitMQ connected successfully.");
+    } catch (error) {
+      if (this.connection === connection) {
+        this.connection = null;
+        this.channel = null;
+      }
+
+      try {
+        await connection.close();
+      } catch {
+        // The connection is already closed.
+      }
+
+      throw error;
+    }
   }
 
   getChannel(): ConfirmChannel {
@@ -41,10 +92,14 @@ class RabbitMQClient {
   }
 
   async close(): Promise<void> {
-    await this.channel?.close();
-    await this.connection?.close();
+    const channel = this.channel;
+    const connection = this.connection;
+
     this.channel = null;
     this.connection = null;
+
+    await channel?.close();
+    await connection?.close();
     console.log("RabbitMQ connection closed.");
   }
 }

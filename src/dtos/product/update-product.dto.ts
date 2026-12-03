@@ -4,6 +4,5 @@ export interface UpdateProductDto {
     description?: string;
     price?: number;
     sku?: string;
-    stockQuantity?: number;
     categoryIds?: string[];
 }

@@ -120,7 +120,7 @@ export const createProductRepository =
                     data.description?.trim() ?? null,
                     data.price,
                     data.sku.trim(),
-                    data.stockQuantity
+                    0
                 ]
             );
 
@@ -165,10 +165,7 @@ export const createProductRepository =
                     sku: product.sku,
                     name: product.name,
                     slug: product.slug,
-                    stockQuantity:
-                        product.stock_quantity,
-                    initialQuantity:
-                        product.stock_quantity,
+                    initialQuantity: 0,
                     price: product.price,
                     currency: (product as any).currency
                 }
@@ -384,11 +381,6 @@ export const updateProductRepository =
                     ? data.sku.trim()
                     : existingProduct.sku;
 
-            const stockQuantity =
-                data.stockQuantity !== undefined
-                    ? data.stockQuantity
-                    : existingProduct.stock_quantity;
-
             await connection.execute(
                 updateProductQuery,
                 [
@@ -397,7 +389,6 @@ export const updateProductRepository =
                     description,
                     price,
                     sku,
-                    stockQuantity,
                     id
                 ]
             );

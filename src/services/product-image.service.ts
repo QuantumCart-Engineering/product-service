@@ -19,6 +19,10 @@ import {
     ProductImageRecord
 } from "../repositories/product-image.repository";
 
+import {
+    productCache
+} from "./product-cache.service";
+
 /**
  * Public URL prefix under which uploaded images are served. It lives under
  * the product route prefix so the existing gateway routing (public GET,
@@ -94,6 +98,8 @@ export const addProductImageService =
                 position
             );
 
+        await productCache.invalidateAll();
+
         return toProductImageResponse(
             image
         );
@@ -149,6 +155,8 @@ export const deleteProductImageService =
             productId,
             imageId
         );
+
+        await productCache.invalidateAll();
 
         try {
             await fs.promises.unlink(

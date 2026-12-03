@@ -41,6 +41,8 @@ export class OutboxPublisherService {
       return;
     }
 
+    await rabbitMQClient.connect();
+
     const channel = rabbitMQClient.getChannel();
     const exchange = rabbitMQClient.getExchange();
 

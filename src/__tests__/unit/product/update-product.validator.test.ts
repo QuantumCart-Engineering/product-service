@@ -20,12 +20,14 @@ describe("validateUpdateProduct", () => {
         ).not.toThrow();
     });
 
-    it("should accept valid stock update", () => {
+    it("should reject legacy stock update field", () => {
         expect(() =>
             validateUpdateProduct({
                 stockQuantity: 100
-            })
-        ).not.toThrow();
+            } as any)
+        ).toThrow(
+            "At least one field is required for update"
+        );
     });
 
     it("should accept valid category update", () => {
@@ -146,25 +148,7 @@ describe("validateUpdateProduct", () => {
         );
     });
 
-    it("should reject negative stock quantity", () => {
-        expect(() =>
-            validateUpdateProduct({
-                stockQuantity: -1
-            })
-        ).toThrow(
-            "Stock quantity must be a non-negative integer"
-        );
-    });
-
-    it("should reject decimal stock quantity", () => {
-        expect(() =>
-            validateUpdateProduct({
-                stockQuantity: 10.5
-            })
-        ).toThrow(
-            "Stock quantity must be a non-negative integer"
-        );
-    });
+    // stock updates are owned by Inventory Service
 
     it("should reject empty category IDs", () => {
         expect(() =>

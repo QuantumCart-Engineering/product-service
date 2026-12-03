@@ -203,7 +203,12 @@ export const getProductsController =
             nextCursor =
                 encodeCursor({
                     createdAt:
-                        lastProduct.created_at.toISOString(),
+                        lastProduct.created_at instanceof
+                        Date
+                            ? lastProduct.created_at.toISOString()
+                            : new Date(
+                                  lastProduct.created_at
+                              ).toISOString(),
                     id:
                         lastProduct.id
                 });

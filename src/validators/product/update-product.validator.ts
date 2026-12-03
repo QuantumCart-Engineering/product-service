@@ -67,6 +67,16 @@ export const validateUpdateProduct = (
     }
 
     if (
+        data.description !== undefined &&
+        data.description.length > 20000
+    ) {
+        throw new AppError(
+            "Product description is too long",
+            400
+        );
+    }
+
+    if (
         data.price !== undefined &&
         (
             typeof data.price !== "number" ||
@@ -102,20 +112,6 @@ export const validateUpdateProduct = (
     ) {
         throw new AppError(
             "Product SKU must be between 2 and 100 characters",
-            400
-        );
-    }
-
-    if (
-        data.stockQuantity !== undefined &&
-        (
-            typeof data.stockQuantity !== "number" ||
-            !Number.isInteger(data.stockQuantity) ||
-            data.stockQuantity < 0
-        )
-    ) {
-        throw new AppError(
-            "Stock quantity must be a non-negative integer",
             400
         );
     }
@@ -165,7 +161,6 @@ export const validateUpdateProduct = (
         data.description !== undefined ||
         data.price !== undefined ||
         data.sku !== undefined ||
-        data.stockQuantity !== undefined ||
         data.categoryIds !== undefined;
 
     if (!hasUpdate) {

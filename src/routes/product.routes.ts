@@ -23,6 +23,11 @@ import {
     uploadProductImage
 } from "../middlewares/upload.middleware";
 
+import {
+    authMiddleware,
+    requireAdmin
+} from "../middlewares/auth.middleware";
+
 const router = Router();
 
 /**
@@ -47,7 +52,12 @@ const router = Router();
  *       409:
  *         description: SKU or product name already exists
  */
-router.post("/", createProductController);
+router.post(
+    "/",
+    authMiddleware,
+    requireAdmin,
+    createProductController
+);
 
 /**
  * @swagger
@@ -123,6 +133,8 @@ router.get("/", getProductsController);
  */
 router.get(
     "/reports/summary",
+    authMiddleware,
+    requireAdmin,
     getProductReportSummaryController
 );
 
@@ -184,6 +196,8 @@ router.get(
  */
 router.post(
     "/:id/images",
+    authMiddleware,
+    requireAdmin,
     uploadProductImage,
     uploadProductImageController
 );
@@ -239,6 +253,8 @@ router.get(
  */
 router.delete(
     "/:id/images/:imageId",
+    authMiddleware,
+    requireAdmin,
     deleteProductImageController
 );
 
@@ -292,7 +308,12 @@ router.get("/:id", getProductByIdController);
  *       409:
  *         description: SKU or product name already exists
  */
-router.put("/:id", updateProductController);
+router.put(
+    "/:id",
+    authMiddleware,
+    requireAdmin,
+    updateProductController
+);
 
 /**
  * @swagger
@@ -315,6 +336,11 @@ router.put("/:id", updateProductController);
  *       404:
  *         description: Product not found
  */
-router.delete("/:id", deleteProductController);
+router.delete(
+    "/:id",
+    authMiddleware,
+    requireAdmin,
+    deleteProductController
+);
 
 export default router;

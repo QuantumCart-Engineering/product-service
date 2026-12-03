@@ -18,6 +18,13 @@ module.exports = {
         "json"
     ],
 
+    transform: {
+        "^.+\\.[tj]s$": "ts-jest"
+    },
+    transformIgnorePatterns: [
+        "/node_modules/(?!(sanitize-html|htmlparser2|dom-serializer|domelementtype|domhandler|domutils|entities|parse-srcset|postcss|picocolors|nanoid|escape-string-regexp|is-plain-object|parse5|)/)"
+    ],
+
     clearMocks: true,
 
     collectCoverageFrom: [

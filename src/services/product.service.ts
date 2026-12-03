@@ -11,6 +11,11 @@ import {
 } from "../utils/app-error";
 
 import {
+    isEffectivelyEmptyDescription,
+    sanitizeProductDescription
+} from "../utils/rich-text";
+
+import {
     createProductRepository,
     deleteProductRepository,
     findProductByIdRepository,
@@ -24,7 +29,8 @@ import {
     searchProductsRepository,
     updateProductRepository,
     ProductCursor,
-    ProductRecord
+    ProductRecord,
+    ProductWithCategories
 } from "../repositories/product.repository";
 
 import {
@@ -38,6 +44,24 @@ import {
 import {
     findProductImagesByProductIdRepository
 } from "../repositories/product-image.repository";
+
+import {
+    productCache
+} from "./product-cache.service";
+
+import {
+    fetchInventoryStock,
+    InventoryStock
+} from "../clients/inventory.client";
+
+type ProductWithImageResponses =
+    Omit<ProductWithCategories, "images"> & {
+        images: ReturnType<
+            typeof toProductImageResponse
+        >[];
+        stock_unavailable?: boolean;
+    };
+
 const attachImagesToProducts = async (products: any[]) => {
     return Promise.all(
         products.map(async (product) => {
@@ -52,6 +76,52 @@ const attachImagesToProducts = async (products: any[]) => {
                     ...product,
                     images: []
                 };
+            }
+        })
+    );
+};
+
+const applyStock = <
+    T extends { stock_quantity: number }
+>(
+    product: T,
+    stock: InventoryStock | null
+): T & { stock_unavailable?: boolean } => {
+    if (!stock) {
+        return {
+            ...product,
+            stock_quantity: 0,
+            stock_unavailable: true
+        };
+    }
+
+    return {
+        ...product,
+        stock_quantity:
+            stock.availableQuantity
+    };
+};
+
+const attachInventoryStock = async (
+    products: ProductWithImageResponses[]
+): Promise<ProductWithImageResponses[]> => {
+    return Promise.all(
+        products.map(async (product) => {
+            try {
+                const stock =
+                    await fetchInventoryStock(
+                        product.id
+                    );
+
+                return applyStock(
+                    product,
+                    stock
+                );
+            } catch {
+                return applyStock(
+                    product,
+                    null
+                );
             }
         })
     );
@@ -146,10 +216,27 @@ export const createProductService =
             }
         }
 
-        return createProductRepository(
-            data,
-            slug
-        );
+        const sanitizedDescription =
+            data.description !== undefined
+                ? sanitizeProductDescription(data.description)
+                : undefined;
+
+        const product =
+            await createProductRepository(
+                {
+                    ...data,
+                    description:
+                        sanitizedDescription !== undefined &&
+                        !isEffectivelyEmptyDescription(sanitizedDescription)
+                            ? sanitizedDescription
+                            : undefined
+                },
+                slug
+            );
+
+        await productCache.invalidateAll();
+
+        return product;
     };
 
 /**
@@ -159,6 +246,20 @@ export const getProductByIdService =
     async (
         id: string
     ) => {
+        const cachedProduct =
+            await productCache.getProduct<
+                ProductWithImageResponses
+            >(id);
+
+        if (cachedProduct) {
+            const [enriched] =
+                await attachInventoryStock(
+                    [cachedProduct]
+                );
+
+            return enriched;
+        }
+
         const product =
             await findProductByIdRepository(
                 id
@@ -171,7 +272,7 @@ export const getProductByIdService =
             );
         }
 
-        return {
+        const response = {
             ...product,
             images: (
                 product.images ?? []
@@ -179,6 +280,17 @@ export const getProductByIdService =
                 toProductImageResponse
             )
         };
+
+        await productCache.setProduct(
+            response
+        );
+
+        const [enriched] =
+            await attachInventoryStock(
+                [response]
+            );
+
+        return enriched;
     };
 
 /**
@@ -190,7 +302,7 @@ export const getProductByIdService =
  * - category filtering
  * - search
  */
-export const getProductsService =
+const getProductsFromSource =
     async (
         options: {
             limit: number;
@@ -347,6 +459,49 @@ export const getProductsService =
             hasMore:
                 products.length ===
                 limit
+        };
+    };
+
+export const getProductsService =
+    async (
+        options: {
+            limit: number;
+            cursor?: ProductCursor;
+            categoryId?: string;
+            search?: string;
+        }
+    ) => {
+        const cachedResult =
+            await productCache.getProductList<
+                ProductWithImageResponses
+            >(options);
+
+        if (cachedResult) {
+            return {
+                ...cachedResult,
+                products:
+                    await attachInventoryStock(
+                        cachedResult.products
+                    )
+            };
+        }
+
+        const result =
+            await getProductsFromSource(
+                options
+            );
+
+        await productCache.setProductList(
+            options,
+            result
+        );
+
+        return {
+            ...result,
+            products:
+                await attachInventoryStock(
+                    result.products
+                )
         };
     };
 
@@ -514,10 +669,39 @@ export const updateProductService =
                     existingProduct.updated_at
             };
 
-        return updateProductRepository(
-            id,
-            data,
-            existingProductRecord
+        const {
+            // legacy field - inventory is source of truth
+            stockQuantity: _ignoredStockQuantity,
+            ...productData
+        } = data as UpdateProductDto & { stockQuantity?: number };
+
+        if (productData.description !== undefined) {
+            const sanitized = sanitizeProductDescription(productData.description);
+            productData.description = isEffectivelyEmptyDescription(sanitized)
+                ? undefined
+                : sanitized;
+        }
+
+        const product =
+            await updateProductRepository(
+                id,
+                productData,
+                existingProductRecord
+            );
+
+        let stock:
+            InventoryStock | null = null;
+
+        try {
+            stock =
+                await fetchInventoryStock(id);
+        } catch { }
+
+        await productCache.invalidateAll();
+
+        return applyStock(
+            product,
+            stock
         );
     };
 
@@ -555,6 +739,8 @@ export const deleteProductService =
         await deleteProductRepository(
             id
         );
+
+        await productCache.invalidateAll();
 
         return {
             message:

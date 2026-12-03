@@ -61,6 +61,16 @@ export const validateCreateProduct = (
     }
 
     if (
+        data.description !== undefined &&
+        data.description.length > 20000
+    ) {
+        throw new AppError(
+            "Product description is too long",
+            400
+        );
+    }
+
+    if (
         typeof data.price !== "number" ||
         !Number.isFinite(data.price) ||
         data.price <= 0
@@ -87,17 +97,6 @@ export const validateCreateProduct = (
     ) {
         throw new AppError(
             "Product SKU must be between 2 and 100 characters",
-            400
-        );
-    }
-
-    if (
-        typeof data.stockQuantity !== "number" ||
-        !Number.isInteger(data.stockQuantity) ||
-        data.stockQuantity < 0
-    ) {
-        throw new AppError(
-            "Stock quantity must be a non-negative integer",
             400
         );
     }
